@@ -17,7 +17,17 @@ Otomatik toplu mesaj yoktur, Instagram'ı tarayan bot da yoktur.
 | **Bugün** | Takip zamanı gelenler ve henüz yazılmamış adaylar, durum sayıları (huni). |
 | **Bir daha yazma** | İlgilenmeyen / ret diyen firmalar işaretlenir, mesaj butonları kapanır. |
 
-## Kurulum (Windows, macOS veya Linux)
+## En kolay yol: çift tıklayarak açma
+
+1. https://www.python.org/downloads/ adresinden Python'u kurun. Windows'ta kurulumun
+   ilk ekranında **"Add python.exe to PATH"** kutusunu işaretleyin.
+2. Proje klasöründe Windows'ta **`baslat.bat`**, macOS'ta **`baslat.command`** dosyasına
+   çift tıklayın. İlk açılışta kurulumu yapar ve sizden giriş için kullanıcı adı ve
+   şifre ister. Sonraki açılışlarda doğrudan uygulamayı açar.
+3. Uygulama tarayıcıda http://127.0.0.1:8000 adresinde açılır. Kullanırken siyah
+   pencereyi kapatmayın; kapatınca uygulama da kapanır.
+
+## Elle kurulum (Windows, macOS veya Linux)
 
 Python 3.12 veya üstü gerekir.
 
