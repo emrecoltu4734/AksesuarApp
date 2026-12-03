@@ -15,7 +15,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
-from .services import instagram, phone
+from .services import instagram, phone, scoring
 
 
 class BusinessType(models.TextChoices):
@@ -81,6 +81,11 @@ class ProductGroup(models.Model):
         max_length=40,
         blank=True,
         help_text="Ay numaraları, virgülle. Örn yaz ürünü için: 12,1,2,3,4",
+    )
+    catalog_url = models.URLField(
+        "Katalog linki",
+        blank=True,
+        help_text="Bu ürün grubunun kataloğu (ör. Google Drive PDF linki). Boşsa .env'deki CATALOG_URL kullanılır.",
     )
     selling_points = models.TextField(
         "Mesajda öne çıkacak cümle",
@@ -170,6 +175,12 @@ class Lead(models.Model):
     fit_keywords = models.CharField(
         "Web sitesinde bulunan uyum kelimeleri", max_length=300, blank=True, default=""
     )
+    # Google verisinden türetilen sinyaller (ham veri değil): puanlama için.
+    activity_level = models.PositiveSmallIntegerField(
+        "Aktiflik seviyesi", default=0, help_text="0-3: Google'daki yorum sayısı seviyesi"
+    )
+    google_mobile = models.BooleanField("Google'da cep numarası var", default=False)
+    priority_score = models.PositiveSmallIntegerField("Öncelik puanı", default=0, db_index=True)
 
     source = models.CharField("Kaynak", max_length=20, choices=Source.choices)
     search_keyword = models.CharField("Bulunduğu arama", max_length=200, blank=True)
@@ -217,7 +228,25 @@ class Lead(models.Model):
     def save(self, *args, **kwargs):
         self.instagram_username = instagram.normalize_username(self.instagram_username)
         self.phone = phone.normalize_tr_phone(self.phone)
+        self.priority_score = scoring.score_lead(self).total
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"priority_score"}
         super().save(*args, **kwargs)
+
+    @property
+    def priority(self) -> scoring.Score:
+        return scoring.score_lead(self)
+
+    @property
+    def priority_level(self) -> str:
+        return scoring.level_for(self.priority_score)
+
+    @property
+    def catalog_url(self) -> str:
+        if self.product_group and self.product_group.catalog_url:
+            return self.product_group.catalog_url
+        return settings.CATALOG_URL
 
     # --- Görünüm yardımcıları ---
 
@@ -299,7 +328,8 @@ class MessageTemplate(models.Model):
         group = self.product_group or (lead.product_group if lead else None)
         values = {
             "{firma}": firma or (lead.name if lead else ""),
-            "{katalog}": settings.CATALOG_URL or "(katalog linki)",
+            "{katalog}": (group.catalog_url if group and group.catalog_url else settings.CATALOG_URL)
+            or "(katalog linki)",
             "{marka}": settings.BRAND_NAME or "(marka adı)",
             "{urun}": group.name if group else "ürünlerimiz",
             "{urun_ozet}": group.selling_points if group and group.selling_points else "",

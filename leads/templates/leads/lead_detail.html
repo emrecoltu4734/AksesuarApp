@@ -1,12 +1,17 @@
 {% extends "leads/base.html" %}
 {% block title %}{{ lead.name }} · AksesuarApp{% endblock %}
 {% block content %}
-<h1>{{ lead.name }} {% include "leads/_status.html" %}</h1>
+<h1>{% include "leads/_score.html" with score=lead.priority_score %} {{ lead.name }} {% include "leads/_status.html" %}</h1>
 <p class="muted">
   {{ lead.city }}{% if lead.city %} · {% endif %}{{ lead.get_business_type_display }}{% if lead.product_group %} · Ürün: <strong>{{ lead.product_group.name }}</strong>{% endif %} · Kaynak: {{ lead.get_source_display }}{% if lead.search_keyword %} ("{{ lead.search_keyword }}"){% endif %}
   {% if lead.next_follow_up %} · Takip: <strong{% if lead.is_follow_up_due %} class="due"{% endif %}>{{ lead.next_follow_up|date:"d.m.Y" }}</strong>{% endif %}
 </p>
 
+<details class="card score-card">
+  <summary><strong>Öncelik: {{ lead.priority_level }} ({{ lead.priority_score }}/100)</strong> <span class="muted small">neden?</span></summary>
+  <div class="reasons">{% for r in lead.priority.reasons %}<span>{{ r }}</span>{% endfor %}</div>
+  {% if not lead.fit_keywords and not lead.product_group %}<p class="small muted">İpucu: Firmaya bir ürün grubu seçip "Web sitesinden Instagram/numara bul" derseniz ürün uyumu da puana eklenir.</p>{% endif %}
+</details>
 {% if lead.fit_keywords %}<p class="small">Web sitesinde geçen uyum kelimeleri: <strong>{{ lead.fit_keywords }}</strong></p>{% endif %}
 
 {% if lead.do_not_contact %}
@@ -55,6 +60,10 @@
 <section class="card">
   <h2>Mesaj at</h2>
   <p class="muted small">Butonlar mesajı hazırlar; göndermeyi siz yaparsınız. Gönderdikten sonra "Mesaj attım"a basın.</p>
+  <p class="small">Katalog:
+    {% if lead.catalog_url %}<a href="{{ lead.catalog_url }}" target="_blank" rel="noopener noreferrer">kataloğu kontrol et</a>{% if lead.product_group.catalog_url %} <span class="muted">({{ lead.product_group.name }} kataloğu)</span>{% endif %}
+    {% else %}<span class="due">Katalog linki tanımlı değil.</span> <a href="{% url 'admin:leads_productgroup_changelist' %}">Ürün grubuna ekleyin</a> veya .env'de CATALOG_URL yazın.{% endif %}
+  </p>
 
   {% if contact_phone %}
     <h3>WhatsApp</h3>
@@ -71,6 +80,10 @@
     <form method="post" action="{% url 'leads:quick_contacted' lead.pk %}" class="inline">{% csrf_token %}
       <input type="hidden" name="channel" value="WHATSAPP">
       <button class="btn">✓ WhatsApp'tan mesaj attım</button>
+    </form>
+    <form method="post" action="{% url 'leads:quick_catalog_sent' lead.pk %}" class="inline">{% csrf_token %}
+      <input type="hidden" name="channel" value="WHATSAPP">
+      <button class="btn">✓ WhatsApp'tan katalog gönderdim</button>
     </form>
   {% endif %}
 
@@ -89,6 +102,10 @@
     <form method="post" action="{% url 'leads:quick_contacted' lead.pk %}" class="inline">{% csrf_token %}
       <input type="hidden" name="channel" value="INSTAGRAM">
       <button class="btn">✓ Instagram'dan mesaj attım</button>
+    </form>
+    <form method="post" action="{% url 'leads:quick_catalog_sent' lead.pk %}" class="inline">{% csrf_token %}
+      <input type="hidden" name="channel" value="INSTAGRAM">
+      <button class="btn">✓ Instagram'dan katalog gönderdim</button>
     </form>
   {% endif %}
 

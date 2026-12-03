@@ -10,7 +10,7 @@ class ContactLogInline(admin.TabularInline):
 
 @admin.register(Lead)
 class LeadAdmin(admin.ModelAdmin):
-    list_display = ("name", "city", "business_type", "product_group", "status", "instagram_username", "next_follow_up", "do_not_contact")
+    list_display = ("name", "city", "business_type", "product_group", "priority_score", "status", "instagram_username", "next_follow_up", "do_not_contact")
     list_filter = ("status", "product_group", "source", "business_type", "do_not_contact", "city")
     search_fields = ("name", "instagram_username", "notes", "categories")
     inlines = [ContactLogInline]
@@ -37,7 +37,7 @@ class ProductGroupAdmin(admin.ModelAdmin):
     list_editable = ("is_active", "sort_order")
     fieldsets = (
         (None, {"fields": ("name", "season", "contact_months", "is_active", "sort_order")}),
-        ("Mesaj", {"fields": ("selling_points",)}),
+        ("Katalog ve mesaj", {"fields": ("catalog_url", "selling_points")}),
         ("Müşteri bulma", {"fields": ("search_keywords", "target_locations", "instagram_hashtags", "site_keywords")}),
     )
 

@@ -9,13 +9,15 @@
   <select name="source"><option value="">Tüm kaynaklar</option>{% for v, l in sources %}<option value="{{ v }}"{% if v == source %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   <select name="grup"><option value="">Tüm ürün grupları</option>{% for g in groups %}<option value="{{ g.pk }}"{% if g.pk|stringformat:"d" == grup %} selected{% endif %}>{{ g.name }}</option>{% endfor %}</select>
   <select name="dnc"><option value="">Hepsi</option><option value="0"{% if dnc == "0" %} selected{% endif %}>Yazılabilir</option><option value="1"{% if dnc == "1" %} selected{% endif %}>Bir daha yazma</option></select>
+  <select name="sirala"><option value="">Son güncellenen</option><option value="puan"{% if order == "puan" %} selected{% endif %}>Öncelik puanı</option></select>
   <button class="btn">Filtrele</button>
 </form>
 <table class="table card">
-  <thead><tr><th>Firma</th><th>Şehir</th><th>Tip</th><th>Ürün</th><th>Instagram</th><th>Durum</th><th>Takip</th></tr></thead>
+  <thead><tr><th>Puan</th><th>Firma</th><th>Şehir</th><th>Tip</th><th>Ürün</th><th>Instagram</th><th>Durum</th><th>Takip</th></tr></thead>
   <tbody>
   {% for lead in page %}
     <tr>
+      <td>{% include "leads/_score.html" with score=lead.priority_score %}</td>
       <td><a href="{% url 'leads:detail' lead.pk %}">{{ lead.name }}</a></td>
       <td>{{ lead.city }}</td>
       <td>{{ lead.get_business_type_display }}</td>
@@ -25,7 +27,7 @@
       <td>{{ lead.next_follow_up|date:"d.m.Y" }}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="7" class="muted">Kayıt yok.</td></tr>
+    <tr><td colspan="8" class="muted">Kayıt yok.</td></tr>
   {% endfor %}
   </tbody>
 </table>

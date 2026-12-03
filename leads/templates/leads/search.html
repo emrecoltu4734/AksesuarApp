@@ -46,14 +46,17 @@
 <h2>"{{ query }}" için sonuçlar</h2>
 {% if rows %}
 <div class="results">
+<p class="small muted">Sonuçlar öncelik puanına göre sıralandı (en uygun üstte). Puan; firma adındaki kelimeler, cep telefonu, Google'daki yorum seviyesi ve işletme tipine göre hesaplanır. Kaydettiğinizde web sitesi de taranır ve puan güncellenir.</p>
 {% for row in rows %}{% with p=row.place lead=row.lead %}
   <div class="card result{% if lead %} saved{% endif %}{% if p.is_closed_permanently %} closed{% endif %}">
     <div class="result-head">
+      {% include "leads/_score.html" with score=row.score.total %}
       <strong>{{ p.name }}</strong>
       {% if p.rating %}<span class="muted small">★ {{ p.rating }} ({{ p.rating_count }})</span>{% endif %}
       {% if p.is_closed_permanently %}<span class="badge dnc">Kalıcı olarak kapalı</span>{% endif %}
     </div>
     <div class="muted small">{{ p.address }}</div>
+    {% if row.score.reasons %}<div class="reasons">{% for r in row.score.reasons %}<span>{{ r }}</span>{% endfor %}</div>{% endif %}
     <div class="result-links">
       {% if p.phone %}<a href="tel:+{{ p.phone }}">{{ p.phone_display }}</a>{% if p.is_mobile %} <span class="badge">cep</span>{% else %} <span class="badge muted-badge">sabit hat</span>{% endif %}{% else %}<span class="muted small">Telefon yok</span>{% endif %}
       {% if p.website %}· <a href="{{ p.website }}" target="_blank" rel="noopener noreferrer">Web sitesi</a>{% endif %}
@@ -68,6 +71,8 @@
         <input type="hidden" name="city" value="{{ form.cleaned_data.city }}">
         <input type="hidden" name="keyword" value="{{ form.cleaned_data.keyword }}">
         <input type="hidden" name="product_group" value="{{ form.cleaned_data.grup.pk|default:'' }}">
+        <input type="hidden" name="activity_level" value="{{ row.activity }}">
+        {% if p.is_mobile %}<input type="hidden" name="google_mobile" value="1">{% endif %}
         <input type="hidden" name="website" value="{{ p.website }}">
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <select name="business_type">{% for v, l in business_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>

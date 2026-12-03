@@ -45,6 +45,8 @@ class SaveFromGoogleForm(forms.Form):
     website = forms.CharField(max_length=500, required=False)
     business_type = forms.ChoiceField(choices=BusinessType.choices, required=False)
     product_group = forms.ModelChoiceField(queryset=ProductGroup.objects.all(), required=False)
+    activity_level = forms.IntegerField(min_value=0, max_value=3, required=False)
+    google_mobile = forms.BooleanField(required=False)
 
 
 class InstagramBulkAddForm(forms.Form):

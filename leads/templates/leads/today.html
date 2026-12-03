@@ -31,13 +31,14 @@
 </section>
 
 <section class="card">
-  <h2>Henüz yazılmamış yeni adaylar</h2>
+  <h2>Henüz yazılmamış yeni adaylar <span class="muted small">(en yüksek puanlı önce)</span></h2>
   {% if fresh %}
   <table class="table">
-    <thead><tr><th>Firma</th><th>Şehir</th><th>Instagram</th><th>Kaynak</th></tr></thead>
+    <thead><tr><th>Puan</th><th>Firma</th><th>Şehir</th><th>Instagram</th><th>Kaynak</th></tr></thead>
     <tbody>
     {% for lead in fresh %}
       <tr>
+        <td>{% include "leads/_score.html" with score=lead.priority_score %}</td>
         <td><a href="{% url 'leads:detail' lead.pk %}">{{ lead.name }}</a></td>
         <td>{{ lead.city }}</td>
         <td>{% if lead.instagram_username %}@{{ lead.instagram_username }}{% endif %}</td>

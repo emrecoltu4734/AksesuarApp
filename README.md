@@ -19,6 +19,8 @@ Otomatik toplu mesaj yoktur, Instagram'ı tarayan bot da yoktur.
 | **Ürün grupları** | Her ürün grubu (ör. yaz şapkası) için hedef bölgeler, arama kelimeleri, Instagram hashtag'leri, web sitesi "uyum kelimeleri", mağazalara ulaşma ayları ve özel mesaj şablonları. |
 | **Firma ekle** | Google Haritalar'da tarayıcıdan, fuarda veya çarşıda bulduğunuz firmayı elle ekleme. API çağrısı harcamaz; benzer kayıt varsa uyarır. |
 | **Rapor** | Ürün grubu, işletme tipi ve kaynağa göre yanıt ve sipariş oranları. |
+| **Öncelik puanı** | Her firmaya 0–100 puan ve nedenleri. Arama sonuçları ve "Bugün" listesi en uygun firmadan başlar. |
+| **Katalog gönderimi** | Her ürün grubuna ayrı katalog linki; "Katalog gönderdim" butonu durumu ve takip tarihini günceller. |
 
 Ürün gruplarını ve şablonları menüdeki **Ürün grupları** ve **Şablonlar** bölümlerinden
 düzenleyin. Başlangıçta "Yaz şapkası" ve örnek olarak "Kış ürünleri" grubu gelir.
@@ -92,6 +94,31 @@ saklanmasını kısıtlar. Bu yüzden:
 - Telefon detay ekranında Google'dan canlı gösterilir (1 API çağrısı).
 - Numarayı arayıp/yazıp doğruladıktan sonra **"Bu numarayı doğruladım, kaydet"**
   derseniz artık sizin verinizdir ve Google'a tekrar sorulmaz.
+
+## Öncelik puanı nasıl hesaplanır?
+
+Bu bir satış olasılığı değil, "önce hangisine yazayım" sıralamasıdır
+(`leads/services/scoring.py`):
+
+| Kriter | En fazla | Nasıl |
+|---|---|---|
+| Ürün uyumu | 40 | Web sitesinde ürün grubunun "uyum kelimeleri" geçiyor mu; yoksa firma adında geçiyor mu |
+| Ulaşılabilirlik | 25 | Cep telefonu (WhatsApp) 15, Instagram 10 |
+| Aktif işletme | 20 | Google'daki yorum seviyesi (ham sayı saklanmaz) |
+| İşletme tipi | 15 | Butik/mağaza/online 15, toptancı 8, bilinmiyor 5 |
+
+70 ve üstü "Yüksek", 45–69 "Orta". Birkaç hafta sonra Rapor ekranındaki gerçek
+yanıt oranlarına bakıp ağırlıkları değiştirin.
+
+## Katalog linki
+
+1. Kataloğu (PDF) Google Drive'a yükleyin, "Paylaş" → "Bağlantıya sahip olan herkes"
+   → "Görüntüleyen" seçip linki kopyalayın.
+2. Menüde **Ürün grupları** → ilgili grup → **Katalog linki** alanına yapıştırın.
+   Yaz ve kış için ayrı katalog kullanabilirsiniz. Gruba link girilmezse `.env`
+   içindeki `CATALOG_URL` kullanılır.
+3. Mesajlardaki `{katalog}` bu linkle değişir. Gönderdikten sonra
+   **"Katalog gönderdim"** butonuna basın.
 
 ## Mesaj şablonları
 

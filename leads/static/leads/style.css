@@ -69,3 +69,10 @@ button.link { background: none; border: 0; color: var(--text); font: inherit; cu
 .chip { font: inherit; font-size: .88rem; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--text); cursor: pointer; text-decoration: none; }
 .chip.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .chip.active .badge { background: #fff; }
+.score { display: inline-block; min-width: 2.2em; text-align: center; font-weight: 700; font-size: .85rem; padding: 2px 6px; border-radius: 6px; vertical-align: middle; }
+.score-high { background: var(--ok); color: #fff; }
+.score-mid { background: #fff3dc; color: var(--warn); }
+.score-low { background: #eee; color: var(--muted); }
+.reasons { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.reasons span { font-size: .78rem; background: #f3f1ee; border-radius: 6px; padding: 2px 7px; color: #444; }
+.score-card summary { cursor: pointer; }

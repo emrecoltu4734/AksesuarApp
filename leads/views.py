@@ -32,7 +32,7 @@ from .models import (
     Source,
     Status,
 )
-from .services import google_places, phone, quota, web_enrich
+from .services import google_places, phone, quota, scoring, web_enrich
 from .services.quota import QuotaExceeded
 
 logger = logging.getLogger(__name__)
@@ -59,7 +59,9 @@ def today(request):
     today_date = timezone.localdate()
     open_leads = Lead.objects.filter(do_not_contact=False).exclude(status__in=CLOSED_STATUSES)
     due = open_leads.filter(next_follow_up__lte=today_date).order_by("next_follow_up", "name")
-    fresh = open_leads.filter(status=Status.NEW, next_follow_up__isnull=True).order_by("created_at")[:20]
+    fresh = open_leads.filter(status=Status.NEW, next_follow_up__isnull=True).order_by(
+        "-priority_score", "created_at"
+    )[:20]
     counts = dict(Lead.objects.values_list("status").annotate(n=Count("id")))
     funnel = [(label, counts.get(value, 0)) for value, label in Status.choices]
     in_season = [g for g in ProductGroup.objects.filter(is_active=True) if g.is_contact_time(today_date.month)]
@@ -113,7 +115,14 @@ def search(request):
     rows = []
     if result:
         for place in result.places:
-            rows.append({"place": place, "lead": saved.get(place.place_id)})
+            rows.append({
+                "place": place,
+                "lead": saved.get(place.place_id),
+                "score": scoring.score_place(place, selected_group),
+                "activity": scoring.activity_level(place.rating_count),
+            })
+        # En uygun firmalar üstte; Google'ın sırası eşitlikte korunur.
+        rows.sort(key=lambda r: -r["score"].total)
 
     return render(
         request,
@@ -189,6 +198,8 @@ def save_from_google(request):
         google_place_id=d["place_id"],
         business_type=d.get("business_type") or BusinessType.UNKNOWN,
         product_group=d.get("product_group"),
+        activity_level=d.get("activity_level") or 0,
+        google_mobile=bool(d.get("google_mobile")),
     )
     info = [f"{lead.name} kaydedildi."]
     if d.get("website"):
@@ -297,6 +308,9 @@ def lead_list(request):
     source = request.GET.get("source", "")
     dnc = request.GET.get("dnc", "")
     grup = request.GET.get("grup", "")
+    order = request.GET.get("sirala", "")
+    if order == "puan":
+        qs = qs.order_by("-priority_score", "-updated_at")
     if grup.isdigit():
         qs = qs.filter(product_group_id=int(grup))
     if q:
@@ -331,6 +345,7 @@ def lead_list(request):
             "sources": Source.choices,
             "cities": CITIES,
             "grup": grup,
+            "order": order,
             "groups": ProductGroup.objects.all(),
             "params": params.urlencode(),
         },
@@ -423,6 +438,35 @@ def quick_contacted(request, pk: int):
         f"Temas kaydedildi. Takip tarihi: {lead.next_follow_up:%d.%m.%Y}.",
     )
     return redirect(_safe_next(request, reverse("leads:detail", args=[lead.pk])))
+
+
+@login_required
+@require_POST
+def quick_catalog_sent(request, pk: int):
+    """'Katalog gönderdim' butonu: temas kaydı + durum 'Katalog gönderildi' + takip tarihi."""
+    lead = get_object_or_404(Lead, pk=pk)
+    if lead.do_not_contact:
+        messages.error(request, "Bu firma 'Bir daha yazma' listesinde.")
+        return redirect("leads:detail", pk=lead.pk)
+    channel = request.POST.get("channel", Channel.WHATSAPP)
+    if channel not in Channel.values:
+        channel = Channel.OTHER
+    # Sipariş/ilgilenmiyor durumundaki firmanın durumu geriye çekilmez.
+    new_status = Status.CATALOG_SENT if lead.status not in CLOSED_STATUSES else ""
+    ContactLog.objects.create(
+        lead=lead, channel=channel, note="Katalog linki gönderildi: " + (lead.catalog_url or "-"),
+        status_after=new_status,
+    )
+    if new_status:
+        lead.status = new_status
+        lead.next_follow_up = _follow_up_date()
+    lead.save()
+    messages.success(
+        request,
+        "Katalog gönderimi kaydedildi."
+        + (f" Takip tarihi: {lead.next_follow_up:%d.%m.%Y}." if lead.next_follow_up else ""),
+    )
+    return redirect("leads:detail", pk=lead.pk)
 
 
 @login_required
