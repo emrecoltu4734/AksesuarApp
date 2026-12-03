@@ -1,0 +1,13 @@
+{% extends "leads/base.html" %}
+{% block title %}Giriş{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>AksesuarApp</h1>
+  {% if form.errors %}<div class="msg msg-error">Kullanıcı adı veya şifre hatalı.</div>{% endif %}
+  <form method="post">{% csrf_token %}
+    {{ form.as_p }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn primary">Giriş yap</button>
+  </form>
+</div>
+{% endblock %}

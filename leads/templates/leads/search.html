@@ -1,0 +1,63 @@
+{% extends "leads/base.html" %}
+{% block title %}Google'da ara · AksesuarApp{% endblock %}
+{% block content %}
+<h1>Google'da firma ara</h1>
+
+{% if not api_configured %}
+<div class="msg msg-warning">Google API anahtarı tanımlı değil. Kurulum için README'deki "Google API anahtarı" bölümüne bakın.</div>
+{% endif %}
+
+<form method="get" class="card search-form">
+  <datalist id="keyword-suggestions">{% for k in keyword_suggestions %}<option value="{{ k }}">{% endfor %}</datalist>
+  <div class="row">
+    <label>{{ form.keyword.label }}{{ form.keyword }}</label>
+    <label>{{ form.city.label }}{{ form.city }}</label>
+    <label>{{ form.district.label }}{{ form.district }}</label>
+  </div>
+  {% if form.errors %}<div class="msg msg-error">Arama kelimesi ve şehir gerekli.</div>{% endif %}
+  <button class="btn primary">Ara</button>
+  <span class="muted small">Bu ay Google çağrısı: {{ quota_used }} / {{ quota_limit }}</span>
+</form>
+
+{% if searched %}
+<h2>"{{ query }}" için sonuçlar</h2>
+{% if rows %}
+<div class="results">
+{% for row in rows %}{% with p=row.place lead=row.lead %}
+  <div class="card result{% if lead %} saved{% endif %}{% if p.is_closed_permanently %} closed{% endif %}">
+    <div class="result-head">
+      <strong>{{ p.name }}</strong>
+      {% if p.rating %}<span class="muted small">★ {{ p.rating }} ({{ p.rating_count }})</span>{% endif %}
+      {% if p.is_closed_permanently %}<span class="badge dnc">Kalıcı olarak kapalı</span>{% endif %}
+    </div>
+    <div class="muted small">{{ p.address }}</div>
+    <div class="result-links">
+      {% if p.phone %}<a href="tel:+{{ p.phone }}">{{ p.phone_display }}</a>{% if p.is_mobile %} <span class="badge">cep</span>{% else %} <span class="badge muted-badge">sabit hat</span>{% endif %}{% else %}<span class="muted small">Telefon yok</span>{% endif %}
+      {% if p.website %}· <a href="{{ p.website }}" target="_blank" rel="noopener noreferrer">Web sitesi</a>{% endif %}
+      {% if p.maps_url %}· <a href="{{ p.maps_url }}" target="_blank" rel="noopener noreferrer">Google Haritalar'da aç</a>{% endif %}
+    </div>
+    {% if lead %}
+      <div>Kayıtlı: <a href="{% url 'leads:detail' lead.pk %}">{{ lead.name }}</a> {% include "leads/_status.html" %}</div>
+    {% else %}
+      <form method="post" action="{% url 'leads:save_from_google' %}" class="save-form">{% csrf_token %}
+        <input type="hidden" name="place_id" value="{{ p.place_id }}">
+        <input type="hidden" name="name" value="{{ p.name }}">
+        <input type="hidden" name="city" value="{{ form.cleaned_data.city }}">
+        <input type="hidden" name="keyword" value="{{ form.cleaned_data.keyword }}">
+        <input type="hidden" name="website" value="{{ p.website }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <select name="business_type">{% for v, l in business_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+        <button class="btn">Kaydet</button>
+        <button class="btn primary" name="open" value="1">Kaydet ve aç</button>
+      </form>
+    {% endif %}
+  </div>
+{% endwith %}{% endfor %}
+</div>
+{% if next_params %}<p><a class="btn" href="?{{ next_params }}">Sonraki sayfa →</a></p>{% endif %}
+{% else %}
+<p class="muted">Sonuç bulunamadı. Farklı bir kelime veya ilçe deneyin.</p>
+{% endif %}
+<p class="muted small attribution">Sonuçlar Google Haritalar'dan alınmıştır. Google verisi kaydedilmez; yalnızca kaydettiğiniz firmaların Google kimliği saklanır.</p>
+{% endif %}
+{% endblock %}

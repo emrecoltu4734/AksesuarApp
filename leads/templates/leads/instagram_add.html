@@ -1,0 +1,22 @@
+{% extends "leads/base.html" %}
+{% block title %}Instagram ekle · AksesuarApp{% endblock %}
+{% block content %}
+<h1>Instagram hesabı ekle</h1>
+<p class="muted">Instagram'da hashtag, konum veya benzer hesaplardan bulduğunuz firmaların kullanıcı adlarını yapıştırın. Daha önce eklenmiş olanlar ayrıca gösterilir; aynı firmaya iki kez yazmazsınız.</p>
+
+{% if report %}
+<section class="card">
+  {% if report.created %}<h2>Yeni eklenenler ({{ report.created|length }})</h2>
+  <ul>{% for lead in report.created %}<li><a href="{% url 'leads:detail' lead.pk %}">@{{ lead.instagram_username }}</a></li>{% endfor %}</ul>{% endif %}
+  {% if report.existing %}<h2>Zaten kayıtlı ({{ report.existing|length }})</h2>
+  <ul>{% for lead in report.existing %}<li><a href="{% url 'leads:detail' lead.pk %}">@{{ lead.instagram_username }}</a> – {{ lead.name }} {% include "leads/_status.html" %}</li>{% endfor %}</ul>{% endif %}
+  {% if report.invalid %}<h2>Anlaşılamayan satırlar</h2>
+  <ul>{% for line in report.invalid %}<li><code>{{ line }}</code></li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+
+<form method="post" class="card">{% csrf_token %}
+  {{ form.as_p }}
+  <button class="btn primary">Ekle</button>
+</form>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "leads/base.html" %}
+{% block title %}Bugün · AksesuarApp{% endblock %}
+{% block content %}
+<h1>Bugün</h1>
+
+<div class="funnel">
+  {% for label, n in funnel %}<div class="funnel-step"><strong>{{ n }}</strong><span>{{ label }}</span></div>{% endfor %}
+</div>
+
+<section class="card">
+  <h2>Takip zamanı gelenler ({{ due|length }})</h2>
+  {% if due %}
+  <table class="table">
+    <thead><tr><th>Firma</th><th>Şehir</th><th>Durum</th><th>Takip</th></tr></thead>
+    <tbody>
+    {% for lead in due %}
+      <tr>
+        <td><a href="{% url 'leads:detail' lead.pk %}">{{ lead.name }}</a></td>
+        <td>{{ lead.city }}</td>
+        <td>{% include "leads/_status.html" %}</td>
+        <td>{{ lead.next_follow_up|date:"d.m.Y" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Bugün takip edilecek aday yok.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Henüz yazılmamış yeni adaylar</h2>
+  {% if fresh %}
+  <table class="table">
+    <thead><tr><th>Firma</th><th>Şehir</th><th>Instagram</th><th>Kaynak</th></tr></thead>
+    <tbody>
+    {% for lead in fresh %}
+      <tr>
+        <td><a href="{% url 'leads:detail' lead.pk %}">{{ lead.name }}</a></td>
+        <td>{{ lead.city }}</td>
+        <td>{% if lead.instagram_username %}@{{ lead.instagram_username }}{% endif %}</td>
+        <td>{{ lead.get_source_display }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Yeni aday yok. <a href="{% url 'leads:search' %}">Google'da arayın</a> veya <a href="{% url 'leads:instagram_add' %}">Instagram hesabı ekleyin</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

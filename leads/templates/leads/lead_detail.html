@@ -1,0 +1,132 @@
+{% extends "leads/base.html" %}
+{% block title %}{{ lead.name }} · AksesuarApp{% endblock %}
+{% block content %}
+<h1>{{ lead.name }} {% include "leads/_status.html" %}</h1>
+<p class="muted">
+  {{ lead.city }}{% if lead.city %} · {% endif %}{{ lead.get_business_type_display }} · Kaynak: {{ lead.get_source_display }}{% if lead.search_keyword %} ("{{ lead.search_keyword }}"){% endif %}
+  {% if lead.next_follow_up %} · Takip: <strong{% if lead.is_follow_up_due %} class="due"{% endif %}>{{ lead.next_follow_up|date:"d.m.Y" }}</strong>{% endif %}
+</p>
+
+{% if lead.do_not_contact %}
+<div class="msg msg-error">Bu firma "Bir daha yazma" listesinde. Mesaj butonları gizlendi.</div>
+{% endif %}
+
+<div class="grid">
+<section class="card">
+  <h2>İletişim</h2>
+  {% if live %}
+    <p class="small muted">Google'dan canlı: {{ live.address }}{% if live.is_closed_permanently %} · <strong>Kalıcı olarak kapalı</strong>{% endif %}</p>
+    <p class="small">
+      {% if live.website %}<a href="{{ live.website }}" target="_blank" rel="noopener noreferrer">Web sitesi</a> · {% endif %}
+      {% if live.maps_url %}<a href="{{ live.maps_url }}" target="_blank" rel="noopener noreferrer">Google Haritalar</a>{% endif %}
+    </p>
+  {% elif lead.google_place_id %}
+    <p class="small"><a href="?google=1">Google bilgilerini göster</a> <span class="muted">(1 API çağrısı)</span></p>
+  {% endif %}
+
+  {% if contact_phone %}
+    <p>Telefon: <a href="{{ tel_url }}">{{ contact_phone_display }}</a>
+      {% if contact_phone_is_mobile %}<span class="badge">cep</span>{% else %}<span class="badge muted-badge">sabit hat – WhatsApp olmayabilir</span>{% endif %}
+      {% if not lead.phone %}<span class="badge muted-badge">Google</span>{% endif %}
+    </p>
+    {% if not lead.phone %}
+      <form method="post" action="{% url 'leads:save_phone' lead.pk %}" class="inline">{% csrf_token %}
+        <input type="hidden" name="phone" value="{{ contact_phone }}">
+        <button class="btn small-btn">Bu numarayı doğruladım, kaydet</button>
+      </form>
+    {% endif %}
+  {% else %}
+    <p class="muted">Telefon bilinmiyor.</p>
+  {% endif %}
+
+  {% if lead.instagram_username %}
+    <p>Instagram: <a href="{{ lead.instagram_profile_url }}" target="_blank" rel="noopener noreferrer">@{{ lead.instagram_username }}</a></p>
+  {% endif %}
+
+  <form method="post" action="{% url 'leads:enrich' lead.pk %}" class="inline">{% csrf_token %}
+    {% if live.website %}<input type="hidden" name="website" value="{{ live.website }}">{% endif %}
+    <button class="btn small-btn">Web sitesinden Instagram/numara bul</button>
+  </form>
+</section>
+
+{% if not lead.do_not_contact %}
+<section class="card">
+  <h2>Mesaj at</h2>
+  <p class="muted small">Butonlar mesajı hazırlar; göndermeyi siz yaparsınız. Gönderdikten sonra "Mesaj attım"a basın.</p>
+
+  {% if contact_phone %}
+    <h3>WhatsApp</h3>
+    {% for m in wa_messages %}
+      <div class="template">
+        <div class="template-name">{{ m.t.name }}</div>
+        <pre class="template-text">{{ m.text }}</pre>
+        <a class="btn primary" href="{{ m.url }}" target="_blank" rel="noopener noreferrer">WhatsApp'ta aç</a>
+        <button class="btn" type="button" data-copy="{{ m.text }}">Kopyala</button>
+      </div>
+    {% empty %}
+      <p class="muted small">WhatsApp şablonu yok. <a href="{% url 'admin:leads_messagetemplate_add' %}">Şablon ekleyin</a>.</p>
+    {% endfor %}
+    <form method="post" action="{% url 'leads:quick_contacted' lead.pk %}" class="inline">{% csrf_token %}
+      <input type="hidden" name="channel" value="WHATSAPP">
+      <button class="btn">✓ WhatsApp'tan mesaj attım</button>
+    </form>
+  {% endif %}
+
+  {% if lead.instagram_username %}
+    <h3>Instagram</h3>
+    {% for m in ig_messages %}
+      <div class="template">
+        <div class="template-name">{{ m.t.name }}</div>
+        <pre class="template-text">{{ m.text }}</pre>
+        <button class="btn" type="button" data-copy="{{ m.text }}">Kopyala</button>
+      </div>
+    {% empty %}
+      <p class="muted small">Instagram şablonu yok. <a href="{% url 'admin:leads_messagetemplate_add' %}">Şablon ekleyin</a>.</p>
+    {% endfor %}
+    <a class="btn primary" href="{{ lead.instagram_dm_url }}" target="_blank" rel="noopener noreferrer">Instagram'da mesaj ekranını aç</a>
+    <form method="post" action="{% url 'leads:quick_contacted' lead.pk %}" class="inline">{% csrf_token %}
+      <input type="hidden" name="channel" value="INSTAGRAM">
+      <button class="btn">✓ Instagram'dan mesaj attım</button>
+    </form>
+  {% endif %}
+
+  {% if not contact_phone and not lead.instagram_username %}
+    <p class="muted">Telefon veya Instagram bilinmiyor. Web sitesini taramayı deneyin ya da aşağıdan elle ekleyin.</p>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+
+<div class="grid">
+<section class="card">
+  <h2>Temas kaydet</h2>
+  <form method="post" action="{% url 'leads:log_contact' lead.pk %}">{% csrf_token %}
+    {{ contact_form.as_p }}
+    <p><label><input type="checkbox" name="opt_out" value="1"> "İlgilenmiyor" ise bir daha yazma listesine ekle</label></p>
+    <button class="btn primary">Kaydet</button>
+  </form>
+
+  <h3>Geçmiş</h3>
+  {% for c in contacts %}
+    <div class="contact">
+      <span class="muted small">{{ c.created_at|date:"d.m.Y H:i" }}</span> · {{ c.get_channel_display }}
+      {% if c.status_after %} → {{ c.get_status_after_display }}{% endif %}
+      {% if c.note %}<div>{{ c.note|linebreaksbr }}</div>{% endif %}
+    </div>
+  {% empty %}
+    <p class="muted small">Henüz temas yok.</p>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Bilgileri düzenle</h2>
+  <form method="post" action="{% url 'leads:edit' lead.pk %}">{% csrf_token %}
+    {{ edit_form.as_p }}
+    <button class="btn primary">Kaydet</button>
+  </form>
+  <form method="post" action="{% url 'leads:toggle_dnc' lead.pk %}" class="inline">{% csrf_token %}
+    <button class="btn danger">{% if lead.do_not_contact %}"Bir daha yazma" işaretini kaldır{% else %}Bir daha yazma{% endif %}</button>
+  </form>
+</section>
+</div>
+{% endblock %}
