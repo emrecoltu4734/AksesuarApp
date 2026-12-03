@@ -17,6 +17,7 @@ from .forms import (
     ContactLogForm,
     InstagramBulkAddForm,
     LeadForm,
+    ManualLeadForm,
     SaveFromGoogleForm,
     SearchForm,
 )
@@ -27,6 +28,7 @@ from .models import (
     ContactLog,
     Lead,
     MessageTemplate,
+    ProductGroup,
     Source,
     Status,
 )
@@ -60,10 +62,17 @@ def today(request):
     fresh = open_leads.filter(status=Status.NEW, next_follow_up__isnull=True).order_by("created_at")[:20]
     counts = dict(Lead.objects.values_list("status").annotate(n=Count("id")))
     funnel = [(label, counts.get(value, 0)) for value, label in Status.choices]
+    in_season = [g for g in ProductGroup.objects.filter(is_active=True) if g.is_contact_time(today_date.month)]
     return render(
         request,
         "leads/today.html",
-        {"due": due, "fresh": fresh, "funnel": funnel, "total": sum(counts.values())},
+        {
+            "due": due,
+            "fresh": fresh,
+            "funnel": funnel,
+            "total": sum(counts.values()),
+            "in_season": in_season,
+        },
     )
 
 
@@ -73,6 +82,14 @@ def today(request):
 @login_required
 def search(request):
     form = SearchForm(request.GET or None)
+    groups = list(ProductGroup.objects.filter(is_active=True))
+    selected_group = None
+    gid = request.GET.get("grup", "")
+    if gid.isdigit():
+        selected_group = next((g for g in groups if g.pk == int(gid)), None)
+    if not request.GET.get("keyword"):
+        # Sadece grup seçildiyse (henüz arama yok) form hatası gösterme.
+        form = SearchForm(initial={"grup": selected_group.pk if selected_group else None})
     result = None
     saved: dict[str, Lead] = {}
     query = ""
@@ -112,6 +129,8 @@ def search(request):
             "quota_used": quota.used_this_month(),
             "quota_limit": quota.limit(),
             "api_configured": bool(settings.GOOGLE_PLACES_API_KEY),
+            "groups": groups,
+            "selected_group": selected_group,
         },
     )
 
@@ -119,7 +138,13 @@ def search(request):
 def _apply_enrichment(lead: Lead, website: str) -> list[str]:
     """Web sitesinden bulunanları adaya işler; kullanıcıya gösterilecek notları döner."""
     notes: list[str] = []
-    result = web_enrich.enrich(website)
+    fit_words = lead.product_group.site_keyword_list() if lead.product_group else []
+    result = web_enrich.enrich(website, fit_words=fit_words)
+    if result.fit_keywords:
+        lead.fit_keywords = ", ".join(result.fit_keywords)[:300]
+        notes.append("Uyum kelimeleri: " + lead.fit_keywords)
+    elif fit_words and result.pages_checked:
+        notes.append("Web sitesinde ürün grubuyla ilgili kelime bulunamadı.")
     igs = [u for u in result.instagram_usernames]
     free_igs = [u for u in igs if not Lead.objects.filter(instagram_username=u).exclude(pk=lead.pk).exists()]
     if not lead.instagram_username and len(free_igs) == 1:
@@ -163,6 +188,7 @@ def save_from_google(request):
         search_keyword=d.get("keyword", ""),
         google_place_id=d["place_id"],
         business_type=d.get("business_type") or BusinessType.UNKNOWN,
+        product_group=d.get("product_group"),
     )
     info = [f"{lead.name} kaydedildi."]
     if d.get("website"):
@@ -193,6 +219,7 @@ def instagram_add(request):
                     city=form.cleaned_data.get("city", ""),
                     business_type=form.cleaned_data["business_type"],
                     categories=form.cleaned_data.get("categories", ""),
+                    product_group=form.cleaned_data.get("product_group"),
                 )
             )
         report = {"created": created, "existing": list(existing.values()), "invalid": invalid}
@@ -203,9 +230,59 @@ def instagram_add(request):
                 "city": form.cleaned_data.get("city", ""),
                 "business_type": form.cleaned_data["business_type"],
                 "categories": form.cleaned_data.get("categories", ""),
+                "product_group": form.cleaned_data.get("product_group"),
             }
         )
-    return render(request, "leads/instagram_add.html", {"form": form, "report": report})
+    group = None
+    gid = request.GET.get("grup") or request.POST.get("product_group") or ""
+    groups = list(ProductGroup.objects.filter(is_active=True))
+    if gid.isdigit():
+        group = next((g for g in groups if g.pk == int(gid)), None)
+        if request.method == "GET" and group:
+            form = InstagramBulkAddForm(initial={"product_group": group.pk})
+    return render(
+        request,
+        "leads/instagram_add.html",
+        {"form": form, "report": report, "groups": groups, "selected_group": group},
+    )
+
+
+# --- Elle firma ekleme ------------------------------------------------------
+
+
+@login_required
+def manual_add(request):
+    form = ManualLeadForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        dupes = []
+        if d["instagram_username"]:
+            dupes += list(Lead.objects.filter(instagram_username=d["instagram_username"]))
+        if d["phone"]:
+            dupes += list(Lead.objects.filter(phone=d["phone"]))
+        dupes += list(Lead.objects.filter(name__iexact=d["name"].strip(), city=d["city"]))
+        if dupes and not request.POST.get("confirm"):
+            unique = list({l.pk: l for l in dupes}.values())
+            return render(request, "leads/manual_add.html", {"form": form, "dupes": unique})
+        if d["instagram_username"] and Lead.objects.filter(instagram_username=d["instagram_username"]).exists():
+            form.add_error("instagram_username", "Bu Instagram hesabı başka bir firmada kayıtlı.")
+            return render(request, "leads/manual_add.html", {"form": form})
+        lead = Lead.objects.create(
+            name=d["name"].strip(),
+            city=d["city"],
+            business_type=d["business_type"],
+            product_group=d.get("product_group"),
+            phone=d["phone"],
+            instagram_username=d["instagram_username"],
+            notes=d["notes"],
+            source=Source.MANUAL,
+        )
+        info = [f"{lead.name} eklendi."]
+        if d["website"]:
+            info += _apply_enrichment(lead, d["website"])
+        messages.success(request, " ".join(info))
+        return redirect("leads:detail", pk=lead.pk)
+    return render(request, "leads/manual_add.html", {"form": form})
 
 
 # --- Aday listesi ve detay ---------------------------------------------------
@@ -219,6 +296,9 @@ def lead_list(request):
     city = request.GET.get("city", "")
     source = request.GET.get("source", "")
     dnc = request.GET.get("dnc", "")
+    grup = request.GET.get("grup", "")
+    if grup.isdigit():
+        qs = qs.filter(product_group_id=int(grup))
     if q:
         qs = qs.filter(
             Q(name__icontains=q) | Q(instagram_username__icontains=q) | Q(notes__icontains=q)
@@ -250,6 +330,8 @@ def lead_list(request):
             "statuses": Status.choices,
             "sources": Source.choices,
             "cities": CITIES,
+            "grup": grup,
+            "groups": ProductGroup.objects.all(),
             "params": params.urlencode(),
         },
     )
@@ -269,7 +351,13 @@ def lead_detail(request, pk: int):
             messages.warning(request, f"Google bilgisi alınamadı: {exc}")
 
     contact_phone = lead.phone or (live.phone if live else "")
-    templates = list(MessageTemplate.objects.all())
+    # Adayın ürün grubuna özel şablonlar önce, genel şablonlar sonra.
+    templates = sorted(
+        MessageTemplate.objects.filter(
+            Q(product_group__isnull=True) | Q(product_group=lead.product_group_id)
+        ).select_related("product_group"),
+        key=lambda t: (t.product_group_id is None, not t.is_default, t.name),
+    )
     wa_messages, ig_messages = [], []
     for t in templates:
         text = t.render(lead)
@@ -409,3 +497,47 @@ def toggle_do_not_contact(request, pk: int):
         "Bir daha yazılmayacak." if lead.do_not_contact else "'Bir daha yazma' işareti kaldırıldı.",
     )
     return redirect("leads:detail", pk=lead.pk)
+
+
+# --- Rapor ------------------------------------------------------------------
+
+# "Yanıt verdi" sayılan durumlar (yanıttan sonraki aşamalar dahil).
+_REPLIED = {Status.REPLIED, Status.CATALOG_SENT, Status.ORDER}
+
+
+def _funnel_rows(field: str, label_fn) -> list[dict]:
+    rows: dict = {}
+    for key, status, n in Lead.objects.values_list(field, "status").annotate(n=Count("id")):
+        row = rows.setdefault(key, {"label": label_fn(key), "total": 0, "contacted": 0, "replied": 0, "order": 0, "not_interested": 0})
+        row["total"] += n
+        if status != Status.NEW:
+            row["contacted"] += n
+        if status in _REPLIED:
+            row["replied"] += n
+        if status == Status.ORDER:
+            row["order"] += n
+        if status == Status.NOT_INTERESTED:
+            row["not_interested"] += n
+    out = []
+    for row in rows.values():
+        c = row["contacted"]
+        row["reply_rate"] = round(100 * row["replied"] / c) if c else None
+        row["order_rate"] = round(100 * row["order"] / c) if c else None
+        out.append(row)
+    return sorted(out, key=lambda r: -r["total"])
+
+
+@login_required
+def report(request):
+    group_names = dict(ProductGroup.objects.values_list("pk", "name"))
+    type_names = dict(BusinessType.choices)
+    source_names = dict(Source.choices)
+    return render(
+        request,
+        "leads/report.html",
+        {
+            "by_group": _funnel_rows("product_group", lambda k: group_names.get(k, "Ürün grubu seçilmemiş")),
+            "by_type": _funnel_rows("business_type", lambda k: type_names.get(k, k)),
+            "by_source": _funnel_rows("source", lambda k: source_names.get(k, k)),
+        },
+    )

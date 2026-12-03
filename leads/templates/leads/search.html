@@ -7,7 +7,30 @@
 <div class="msg msg-warning">Google API anahtarı tanımlı değil. Kurulum için README'deki "Google API anahtarı" bölümüne bakın.</div>
 {% endif %}
 
+{% if groups %}
+<div class="card">
+  <strong>Hangi ürününüz için müşteri arıyorsunuz?</strong>
+  <div class="chips">
+    {% for g in groups %}<a class="chip{% if selected_group and g.pk == selected_group.pk %} active{% endif %}" href="?grup={{ g.pk }}">{{ g.name }}{% if g.is_contact_time %} <span class="badge">ulaşma zamanı</span>{% endif %}</a>{% endfor %}
+    {% if selected_group %}<a class="chip" href="?">Seçimi kaldır</a>{% endif %}
+  </div>
+  {% if selected_group %}
+    {% if selected_group.contact_months %}<p class="small muted">Mağazalara ulaşmak için önerilen aylar: {{ selected_group.contact_months_display }}</p>{% endif %}
+    {% if selected_group.keyword_list %}
+      <div class="small">Arama kelimesi seçin:</div>
+      <div class="chips">{% for k in selected_group.keyword_list %}<button type="button" class="chip" data-fill-keyword="{{ k }}">{{ k }}</button>{% endfor %}</div>
+    {% endif %}
+    {% if selected_group.location_list %}
+      <div class="small">Hedef bölge seçin:</div>
+      <div class="chips">{% for loc in selected_group.location_list %}<button type="button" class="chip" data-fill-city="{{ loc.city }}" data-fill-district="{{ loc.district }}">{{ loc.label }}</button>{% endfor %}</div>
+    {% endif %}
+    <p class="small muted">Seçtikten sonra aşağıdaki "Ara" butonuna basın.</p>
+  {% endif %}
+</div>
+{% endif %}
+
 <form method="get" class="card search-form">
+  {{ form.grup.as_hidden }}
   <datalist id="keyword-suggestions">{% for k in keyword_suggestions %}<option value="{{ k }}">{% endfor %}</datalist>
   <div class="row">
     <label>{{ form.keyword.label }}{{ form.keyword }}</label>
@@ -44,6 +67,7 @@
         <input type="hidden" name="name" value="{{ p.name }}">
         <input type="hidden" name="city" value="{{ form.cleaned_data.city }}">
         <input type="hidden" name="keyword" value="{{ form.cleaned_data.keyword }}">
+        <input type="hidden" name="product_group" value="{{ form.cleaned_data.grup.pk|default:'' }}">
         <input type="hidden" name="website" value="{{ p.website }}">
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <select name="business_type">{% for v, l in business_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>

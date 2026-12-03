@@ -13,7 +13,10 @@
     <a href="{% url 'leads:today' %}">Bugün</a>
     <a href="{% url 'leads:search' %}">Google'da ara</a>
     <a href="{% url 'leads:instagram_add' %}">Instagram ekle</a>
+    <a href="{% url 'leads:manual_add' %}">Firma ekle</a>
     <a href="{% url 'leads:list' %}">Adaylar</a>
+    <a href="{% url 'leads:report' %}">Rapor</a>
+    <a href="{% url 'admin:leads_productgroup_changelist' %}">Ürün grupları</a>
     <a href="{% url 'admin:leads_messagetemplate_changelist' %}">Şablonlar</a>
     <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="link">Çıkış</button></form>
   </nav>

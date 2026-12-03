@@ -65,3 +65,7 @@ button.link { background: none; border: 0; color: var(--text); font: inherit; cu
 .contact { border-top: 1px solid var(--line); padding: 6px 0; }
 .attribution { margin-top: 16px; }
 @media (max-width: 600px) { .table th:nth-child(n+4), .table td:nth-child(n+4) { display: none; } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.chip { font: inherit; font-size: .88rem; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--text); cursor: pointer; text-decoration: none; }
+.chip.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.chip.active .badge { background: #fff; }

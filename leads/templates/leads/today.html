@@ -3,6 +3,10 @@
 {% block content %}
 <h1>Bugün</h1>
 
+{% for g in in_season %}
+<div class="msg msg-info">Şu an <strong>{{ g.name }}</strong> için mağazalara ulaşma zamanı ({{ g.contact_months_display }}). <a href="{% url 'leads:search' %}?grup={{ g.pk }}">Müşteri ara →</a></div>
+{% endfor %}
+
 <div class="funnel">
   {% for label, n in funnel %}<div class="funnel-step"><strong>{{ n }}</strong><span>{{ label }}</span></div>{% endfor %}
 </div>

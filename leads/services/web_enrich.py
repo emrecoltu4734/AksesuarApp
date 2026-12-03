@@ -48,8 +48,28 @@ class EnrichmentResult:
     instagram_usernames: list[str] = field(default_factory=list)
     phones: list[str] = field(default_factory=list)  # normalize edilmiş
     whatsapp_phones: list[str] = field(default_factory=list)
+    fit_keywords: list[str] = field(default_factory=list)
     pages_checked: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+
+
+def tr_lower(text: str) -> str:
+    """Türkçe'ye uygun küçük harf: 'İ'->'i', 'I'->'ı'."""
+    return text.replace("İ", "i").replace("I", "ı").lower()
+
+
+def find_keywords(html: str, words: list[str]) -> set[str]:
+    """Sayfa metninde geçen uyum kelimelerini döner (Türkçe harf duyarsız)."""
+    if not words:
+        return set()
+    text = tr_lower(BeautifulSoup(html, "html.parser").get_text(" "))
+    text = re.sub(r"\s+", " ", text)
+    found = set()
+    for word in words:
+        w = tr_lower(word.strip())
+        if w and re.search(r"(?<!\w)" + re.escape(w), text):
+            found.add(word.strip())
+    return found
 
 
 # --- Güvenli istek ----------------------------------------------------------
@@ -185,7 +205,11 @@ def extract_contacts(html: str, base_url: str) -> tuple[set[str], set[str], set[
     return igs, phones, wa_phones, contact_links
 
 
-def enrich(website: str, session: requests.Session | None = None) -> EnrichmentResult:
+def enrich(
+    website: str,
+    session: requests.Session | None = None,
+    fit_words: list[str] | None = None,
+) -> EnrichmentResult:
     result = EnrichmentResult()
     if not website:
         result.errors.append("Web sitesi yok.")
@@ -204,6 +228,7 @@ def enrich(website: str, session: requests.Session | None = None) -> EnrichmentR
     igs: set[str] = set()
     phones: set[str] = set()
     wa_phones: set[str] = set()
+    fits: set[str] = set()
 
     while to_visit and len(result.pages_checked) < 1 + MAX_EXTRA_PAGES:
         url = to_visit.pop(0)
@@ -224,10 +249,12 @@ def enrich(website: str, session: requests.Session | None = None) -> EnrichmentR
         igs |= page_igs
         phones |= page_phones
         wa_phones |= page_wa
+        fits |= find_keywords(html, fit_words or [])
         if len(result.pages_checked) == 1:
             to_visit.extend(contact_links[:MAX_EXTRA_PAGES])
 
     result.instagram_usernames = sorted(igs)
     result.phones = sorted(phones)
     result.whatsapp_phones = sorted(wa_phones)
+    result.fit_keywords = sorted(fits)
     return result

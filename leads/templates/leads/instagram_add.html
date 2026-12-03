@@ -4,6 +4,19 @@
 <h1>Instagram hesabı ekle</h1>
 <p class="muted">Instagram'da hashtag, konum veya benzer hesaplardan bulduğunuz firmaların kullanıcı adlarını yapıştırın. Daha önce eklenmiş olanlar ayrıca gösterilir; aynı firmaya iki kez yazmazsınız.</p>
 
+{% if groups %}
+<div class="card">
+  <strong>Ürün grubuna göre Instagram'da arayın</strong>
+  <div class="chips">
+    {% for g in groups %}<a class="chip{% if selected_group and g.pk == selected_group.pk %} active{% endif %}" href="?grup={{ g.pk }}">{{ g.name }}</a>{% endfor %}
+  </div>
+  {% if selected_group and selected_group.hashtag_list %}
+    <p class="small muted">Linkler Instagram'da hashtag sayfasını açar. Gönderi paylaşan butikleri inceleyip uygun olanların kullanıcı adını aşağıya yapıştırın.</p>
+    <div class="chips">{% for h in selected_group.hashtag_list %}<a class="chip" href="https://www.instagram.com/explore/tags/{{ h|urlencode }}/" target="_blank" rel="noopener noreferrer">#{{ h }}</a>{% endfor %}</div>
+  {% endif %}
+</div>
+{% endif %}
+
 {% if report %}
 <section class="card">
   {% if report.created %}<h2>Yeni eklenenler ({{ report.created|length }})</h2>

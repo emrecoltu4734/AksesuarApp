@@ -16,6 +16,12 @@ Otomatik toplu mesaj yoktur, Instagram'ı tarayan bot da yoktur.
 | **Web sitesinden bul** | Firmanın kendi web sitesinden Instagram hesabını ve numaralarını bulur. |
 | **Bugün** | Takip zamanı gelenler ve henüz yazılmamış adaylar, durum sayıları (huni). |
 | **Bir daha yazma** | İlgilenmeyen / ret diyen firmalar işaretlenir, mesaj butonları kapanır. |
+| **Ürün grupları** | Her ürün grubu (ör. yaz şapkası) için hedef bölgeler, arama kelimeleri, Instagram hashtag'leri, web sitesi "uyum kelimeleri", mağazalara ulaşma ayları ve özel mesaj şablonları. |
+| **Firma ekle** | Google Haritalar'da tarayıcıdan, fuarda veya çarşıda bulduğunuz firmayı elle ekleme. API çağrısı harcamaz; benzer kayıt varsa uyarır. |
+| **Rapor** | Ürün grubu, işletme tipi ve kaynağa göre yanıt ve sipariş oranları. |
+
+Ürün gruplarını ve şablonları menüdeki **Ürün grupları** ve **Şablonlar** bölümlerinden
+düzenleyin. Başlangıçta "Yaz şapkası" ve örnek olarak "Kış ürünleri" grubu gelir.
 
 ## En kolay yol: çift tıklayarak açma
 
@@ -89,8 +95,15 @@ saklanmasını kısıtlar. Bu yüzden:
 
 ## Mesaj şablonları
 
-Menüdeki **Şablonlar** ile düzenlenir. `{firma}` firma adıyla, `{katalog}`
-`.env` içindeki `CATALOG_URL` ile değiştirilir.
+Menüdeki **Şablonlar** ile düzenlenir. Yer tutucular:
+
+- `{firma}`: firma adı
+- `{marka}`: `.env` içindeki `BRAND_NAME`
+- `{katalog}`: `.env` içindeki `CATALOG_URL`
+- `{urun}`: ürün grubunun adı
+- `{urun_ozet}`: ürün grubundaki "Mesajda öne çıkacak cümle"
+
+Bir şablona ürün grubu seçerseniz sadece o gruptaki firmalarda görünür.
 
 ## Dikkat edilecekler
 

@@ -3,9 +3,11 @@
 {% block content %}
 <h1>{{ lead.name }} {% include "leads/_status.html" %}</h1>
 <p class="muted">
-  {{ lead.city }}{% if lead.city %} · {% endif %}{{ lead.get_business_type_display }} · Kaynak: {{ lead.get_source_display }}{% if lead.search_keyword %} ("{{ lead.search_keyword }}"){% endif %}
+  {{ lead.city }}{% if lead.city %} · {% endif %}{{ lead.get_business_type_display }}{% if lead.product_group %} · Ürün: <strong>{{ lead.product_group.name }}</strong>{% endif %} · Kaynak: {{ lead.get_source_display }}{% if lead.search_keyword %} ("{{ lead.search_keyword }}"){% endif %}
   {% if lead.next_follow_up %} · Takip: <strong{% if lead.is_follow_up_due %} class="due"{% endif %}>{{ lead.next_follow_up|date:"d.m.Y" }}</strong>{% endif %}
 </p>
+
+{% if lead.fit_keywords %}<p class="small">Web sitesinde geçen uyum kelimeleri: <strong>{{ lead.fit_keywords }}</strong></p>{% endif %}
 
 {% if lead.do_not_contact %}
 <div class="msg msg-error">Bu firma "Bir daha yazma" listesinde. Mesaj butonları gizlendi.</div>
@@ -58,7 +60,7 @@
     <h3>WhatsApp</h3>
     {% for m in wa_messages %}
       <div class="template">
-        <div class="template-name">{{ m.t.name }}</div>
+        <div class="template-name">{{ m.t.name }}{% if m.t.product_group %} <span class="badge">{{ m.t.product_group.name }}</span>{% endif %}</div>
         <pre class="template-text">{{ m.text }}</pre>
         <a class="btn primary" href="{{ m.url }}" target="_blank" rel="noopener noreferrer">WhatsApp'ta aç</a>
         <button class="btn" type="button" data-copy="{{ m.text }}">Kopyala</button>
@@ -76,7 +78,7 @@
     <h3>Instagram</h3>
     {% for m in ig_messages %}
       <div class="template">
-        <div class="template-name">{{ m.t.name }}</div>
+        <div class="template-name">{{ m.t.name }}{% if m.t.product_group %} <span class="badge">{{ m.t.product_group.name }}</span>{% endif %}</div>
         <pre class="template-text">{{ m.text }}</pre>
         <button class="btn" type="button" data-copy="{{ m.text }}">Kopyala</button>
       </div>

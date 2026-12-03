@@ -8,6 +8,8 @@ notlarınız ve firmanın kendi web sitesinden bulunan Instagram adı. Telefonu
 siz doğrularsanız (örn. görüştükten sonra) `phone` alanına kendiniz yazarsınız.
 """
 
+import re
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -53,6 +55,100 @@ class Channel(models.TextChoices):
     OTHER = "OTHER", "Diğer"
 
 
+class Season(models.TextChoices):
+    SUMMER = "SUMMER", "Yaz"
+    WINTER = "WINTER", "Kış"
+    ALL_YEAR = "ALL_YEAR", "Tüm yıl"
+
+
+MONTH_NAMES = [
+    "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+]
+
+
+def _lines(text: str) -> list[str]:
+    return [line.strip() for line in (text or "").splitlines() if line.strip()]
+
+
+class ProductGroup(models.Model):
+    """Satılan ürün grubu ve onu satabilecek müşterileri bulma bilgileri."""
+
+    name = models.CharField("Ad", max_length=100)
+    season = models.CharField("Sezon", max_length=10, choices=Season.choices, default=Season.ALL_YEAR)
+    contact_months = models.CharField(
+        "Mağazalara ulaşma ayları",
+        max_length=40,
+        blank=True,
+        help_text="Ay numaraları, virgülle. Örn yaz ürünü için: 12,1,2,3,4",
+    )
+    selling_points = models.TextField(
+        "Mesajda öne çıkacak cümle",
+        blank=True,
+        help_text="Mesaj şablonlarındaki {urun_ozet} yerine yazılır.",
+    )
+    search_keywords = models.TextField(
+        "Google arama kelimeleri", blank=True, help_text="Her satıra bir kelime. Örn: mayo mağazası"
+    )
+    target_locations = models.TextField(
+        "Hedef bölgeler",
+        blank=True,
+        help_text="Her satıra 'İl' ya da 'İl / İlçe'. Örn: Muğla / Bodrum",
+    )
+    instagram_hashtags = models.TextField(
+        "Instagram hashtag'leri", blank=True, help_text="Her satıra bir hashtag, # olmadan."
+    )
+    site_keywords = models.TextField(
+        "Uyum kelimeleri",
+        blank=True,
+        help_text="Firmanın web sitesinde geçerse uyumlu sayılır. Virgül veya satırla ayırın.",
+    )
+    is_active = models.BooleanField("Aktif", default=True)
+    sort_order = models.PositiveIntegerField("Sıra", default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        verbose_name = "Ürün grubu"
+        verbose_name_plural = "Ürün grupları"
+
+    def __str__(self) -> str:
+        return self.name
+
+    def keyword_list(self) -> list[str]:
+        return _lines(self.search_keywords)
+
+    def hashtag_list(self) -> list[str]:
+        return [h.lstrip("#").replace(" ", "") for h in _lines(self.instagram_hashtags)]
+
+    def site_keyword_list(self) -> list[str]:
+        raw = (self.site_keywords or "").replace(",", "\n")
+        return _lines(raw)
+
+    def location_list(self) -> list[dict]:
+        """[{'city': 'Muğla', 'district': 'Bodrum', 'label': 'Bodrum (Muğla)'}]"""
+        out = []
+        for line in _lines(self.target_locations):
+            city, _, district = (part.strip() for part in line.partition("/"))
+            label = f"{district} ({city})" if district else city
+            out.append({"city": city, "district": district, "label": label})
+        return out
+
+    def month_numbers(self) -> list[int]:
+        nums = []
+        for part in (self.contact_months or "").split(","):
+            part = part.strip()
+            if part.isdigit() and 1 <= int(part) <= 12:
+                nums.append(int(part))
+        return nums
+
+    def contact_months_display(self) -> str:
+        return ", ".join(MONTH_NAMES[m] for m in self.month_numbers())
+
+    def is_contact_time(self, month: int | None = None) -> bool:
+        month = month or timezone.localdate().month
+        return month in self.month_numbers()
+
+
 class Lead(models.Model):
     name = models.CharField("Firma adı", max_length=200)
     city = models.CharField("Şehir", max_length=50, blank=True)
@@ -61,6 +157,18 @@ class Lead(models.Model):
     )
     categories = models.CharField(
         "Ürün kategorileri", max_length=200, blank=True, help_text="Örn: şal, eşarp, çanta"
+    )
+
+    product_group = models.ForeignKey(
+        ProductGroup,
+        verbose_name="Ürün grubu",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="leads",
+    )
+    fit_keywords = models.CharField(
+        "Web sitesinde bulunan uyum kelimeleri", max_length=300, blank=True, default=""
     )
 
     source = models.CharField("Kaynak", max_length=20, choices=Source.choices)
@@ -159,15 +267,28 @@ class ContactLog(models.Model):
 
 
 class MessageTemplate(models.Model):
-    """Hazır mesaj. {firma} ve {katalog} yer tutucuları desteklenir."""
+    """Hazır mesaj.
+
+    Yer tutucular: {firma}, {katalog}, {marka}, {urun} (ürün grubu adı),
+    {urun_ozet} (ürün grubunun öne çıkan cümlesi).
+    """
 
     name = models.CharField("Ad", max_length=100)
     channel = models.CharField("Kanal", max_length=20, choices=Channel.choices)
+    product_group = models.ForeignKey(
+        ProductGroup,
+        verbose_name="Ürün grubu",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="templates",
+        help_text="Boşsa tüm adaylarda görünür.",
+    )
     body = models.TextField("Metin")
     is_default = models.BooleanField("Bu kanal için varsayılan", default=False)
 
     class Meta:
-        ordering = ["channel", "-is_default", "name"]
+        ordering = ["channel", "product_group", "-is_default", "name"]
         verbose_name = "Mesaj şablonu"
         verbose_name_plural = "Mesaj şablonları"
 
@@ -175,10 +296,21 @@ class MessageTemplate(models.Model):
         return f"{self.get_channel_display()}: {self.name}"
 
     def render(self, lead: Lead | None = None, firma: str = "") -> str:
-        firma_adi = firma or (lead.name if lead else "")
-        katalog = settings.CATALOG_URL or "(katalog linki)"
+        group = self.product_group or (lead.product_group if lead else None)
+        values = {
+            "{firma}": firma or (lead.name if lead else ""),
+            "{katalog}": settings.CATALOG_URL or "(katalog linki)",
+            "{marka}": settings.BRAND_NAME or "(marka adı)",
+            "{urun}": group.name if group else "ürünlerimiz",
+            "{urun_ozet}": group.selling_points if group and group.selling_points else "",
+        }
         # str.format yerine replace: metindeki diğer süslü parantezler bozulmaz.
-        return self.body.replace("{firma}", firma_adi).replace("{katalog}", katalog)
+        text = self.body
+        for key, value in values.items():
+            text = text.replace(key, value)
+        # Boş kalan yer tutucuların bıraktığı fazla boşlukları temizle.
+        lines = [re.sub(r"[ \t]{2,}", " ", line).strip() for line in text.split("\n")]
+        return "\n".join(lines).strip()
 
 
 class ApiUsage(models.Model):

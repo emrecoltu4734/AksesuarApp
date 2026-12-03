@@ -1,0 +1,10 @@
+{% extends "leads/base.html" %}
+{% block title %}Rapor · AksesuarApp{% endblock %}
+{% block content %}
+<h1>Rapor</h1>
+<p class="muted">Hangi ürün grubu ve müşteri tipi daha çok yanıt ve sipariş getiriyor? Oranlar, mesaj atılan (durumu "Yeni" olmayan) firmalar üzerinden hesaplanır. Az sayıda firmada oranlar yanıltıcı olabilir; en az 20–30 firmaya yazdıktan sonra karşılaştırın.</p>
+
+{% with rows=by_group %}<section class="card"><h2>Ürün grubuna göre</h2>{% include "leads/_report_table.html" %}</section>{% endwith %}
+{% with rows=by_type %}<section class="card"><h2>İşletme tipine göre</h2>{% include "leads/_report_table.html" %}</section>{% endwith %}
+{% with rows=by_source %}<section class="card"><h2>Kaynağa göre</h2>{% include "leads/_report_table.html" %}</section>{% endwith %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% if rows %}
+<table class="table">
+  <thead><tr><th></th><th>Toplam</th><th>Mesaj atılan</th><th>Yanıt</th><th>Sipariş</th><th>İlgilenmiyor</th><th>Yanıt oranı</th><th>Sipariş oranı</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.label }}</td><td>{{ r.total }}</td><td>{{ r.contacted }}</td><td>{{ r.replied }}</td>
+      <td>{{ r.order }}</td><td>{{ r.not_interested }}</td>
+      <td>{% if r.reply_rate is not None %}%{{ r.reply_rate }}{% else %}–{% endif %}</td>
+      <td>{% if r.order_rate is not None %}%{{ r.order_rate }}{% else %}–{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">Henüz veri yok.</p>{% endif %}

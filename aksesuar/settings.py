@@ -142,6 +142,9 @@ GOOGLE_PLACES_API_KEY = os.environ.get("GOOGLE_PLACES_API_KEY", "")
 # Aylık Google API çağrı tavanı (arama + detay toplamı). Aşılınca çağrı yapılmaz.
 GOOGLE_MONTHLY_CALL_LIMIT = env_int("GOOGLE_MONTHLY_CALL_LIMIT", 1000)
 
+# Mesaj şablonlarındaki {marka} yerine yazılacak mağaza/marka adı.
+BRAND_NAME = os.environ.get("BRAND_NAME", "")
+
 # Mesaj şablonlarındaki {katalog} yerine konacak link.
 CATALOG_URL = os.environ.get("CATALOG_URL", "")
 

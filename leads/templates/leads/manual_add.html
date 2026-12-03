@@ -1,0 +1,20 @@
+{% extends "leads/base.html" %}
+{% block title %}Firma ekle · AksesuarApp{% endblock %}
+{% block content %}
+<h1>Firma ekle</h1>
+<p class="muted">Google Haritalar'da tarayıcıdan, fuarda, çarşıda ya da başka yerde bulduğunuz firmayı buradan ekleyin. Bu yol Google API çağrısı harcamaz.</p>
+
+{% if dupes %}
+<div class="card msg-warning">
+  <strong>Benzer kayıt var:</strong>
+  <ul>{% for lead in dupes %}<li><a href="{% url 'leads:detail' lead.pk %}">{{ lead.name }}</a> {{ lead.city }} {% include "leads/_status.html" %}</li>{% endfor %}</ul>
+  <p class="small">Aynı firmaysa yeni kayıt açmayın. Farklı bir firmaysa aşağıdan "Yine de ekle" deyin.</p>
+</div>
+{% endif %}
+
+<form method="post" class="card">{% csrf_token %}
+  {{ form.as_p }}
+  {% if dupes %}<input type="hidden" name="confirm" value="1"><button class="btn primary">Yine de ekle</button>
+  {% else %}<button class="btn primary">Ekle</button>{% endif %}
+</form>
+{% endblock %}

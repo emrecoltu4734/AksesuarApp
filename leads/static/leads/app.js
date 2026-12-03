@@ -17,3 +17,18 @@ document.addEventListener("click", async (event) => {
   btn.textContent = "Kopyalandı ✓";
   setTimeout(() => (btn.textContent = old), 1500);
 });
+
+// Ürün grubu düğmeleri: arama kelimesini ve şehir/ilçeyi forma doldurur.
+document.addEventListener("click", (event) => {
+  const chip = event.target.closest("[data-fill-keyword], [data-fill-city]");
+  if (!chip) return;
+  const kw = chip.getAttribute("data-fill-keyword");
+  if (kw !== null) document.getElementById("id_keyword").value = kw;
+  const city = chip.getAttribute("data-fill-city");
+  if (city !== null) {
+    document.getElementById("id_city").value = city;
+    document.getElementById("id_district").value = chip.getAttribute("data-fill-district") || "";
+  }
+  chip.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+  chip.classList.add("active");
+});
